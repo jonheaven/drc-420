@@ -61,8 +61,24 @@ item and box records are `application/json`.
 
 The earlier deploy `3cb1aaf787cce410257b9dd3b9ba965cbf0bb54e627c465bb174e5737212bb75i0`
 (same terms, source `e72fba3e…60e2i0`) did not spend its source and is not
-valid. Early v1.2 boxes that name it in `deploy` (box #1 does) still belong to
-the flagship collection through `collection.id` and the delivered list.
+valid. It is not named as an exception, because naming it would authorise a
+second deploy with its own supply of 10,000.
+
+One box was delivered before launch against that earlier deploy: box #1,
+`c63d49d9c505c62f9fbb643f27aca1f717d54dd8434420b6cfa1c52deb6c5cf5i0`
+(block 6,500,351). It is named here, by its own inscription ID, as the one
+pre-launch box of the flagship collection. Every later box names the flagship
+deploy. This is a box-profile note only: it adds no supply, changes no core
+rule, and no other box that names the earlier deploy is a Doge Box.
+
+### 3.1 Two counts
+
+A box is not a core mint. The deploy's `max` of 10,000 counts core editions:
+`/content/7163895f…61eci0` mints with the crate's content type
+([spec §4](../spec.md#4-mint)). The deploy's price is `"0"`, so anyone may make
+those. Box serials (`box`, up to `collection.supply`) are a separate count kept
+by the issuer's records. Documents and marketplaces SHOULD say which of the two
+they mean.
 
 ## 4. Collection records
 
@@ -140,7 +156,11 @@ pointer, or provenance alone.
 Official Doge Boxes are the delivered boxes listed by the issuer at
 `GET https://dogenames.market/api/doge-box` (box number and box inscription
 ID). Indexers and marketplaces SHOULD label that status "listed by issuer",
-not "verified", because it is not a fact of the chain. Chain data then verifies exactly what each listed box contains.
+not "verified", because it is not a fact of the chain.
+
+The first 62 delivered boxes are flagged `preLaunch` in that list. They are
+real, delivered boxes and count toward the collection's supply. The issuer
+SHOULD also mark delivered boxes held by team wallets, so buyers can see them. Chain data then verifies exactly what each listed box contains.
 The selection of items was recorded by the issuer before payment and was not
 committed on chain, so chain data cannot verify the draw itself. This is a
 real limitation and the main reason collection membership should not be
@@ -158,19 +178,32 @@ none.
 
 Settled: box records stay a non-consensus profile with no state root until
 issuer authentication is defined; bound reveals are recommended, never
-required; the flagship is the one named genesis exception; credit is shared
-(both teams are spec authors).
+required; the flagship is the one named genesis exception and box #1 the one
+named pre-launch box; credit is shared (both teams are spec authors).
 
-Open, for future collections and not the live Doge Box mint:
+Agreed for Doge Box, after launch (none on launch day):
 
-1. **Seal list.** One inscription listing the delivered box ids (with their
-   item ids), inscribed as an ord child of the collection's source, would make
-   official status a chain fact that survives any server.
-2. **Item references by inscription id** instead of number.
-3. **A draw committed to the chain**, for example seeded by the hash of the
+1. **Seal snapshots.** Official status becomes checkable on chain by
+   periodic snapshots rather than one list, because the list grows with every
+   box. Each snapshot is an inscription holding the SHA-256 of the IDs of every
+   box delivered so far, in delivery order, one ID per line, each line ending
+   in LF. Each snapshot covers all boxes before it, so the newest one is the
+   one that counts, and the same list stays published at `/api/doge-box` so
+   anyone can hash it and compare. Snapshots come from the issuer's wallet
+   until parent/child inscribing is proven on a test crate, then as ord
+   children of the crate. The cadence is agreed between the teams, with a
+   final snapshot at sellout.
+2. **Item inscription IDs** published per delivered box in `/api/doge-box`.
+   The hash stays the authority on contents (§5).
+3. **`preLaunch` flag** on the first 62 delivered boxes (§6).
+
+Open, for future collections:
+
+1. **A draw committed to the chain**, for example seeded by the hash of the
    block that confirms the paid order, so anyone can check the contents were
    not picked.
-4. **Test boxes** marked as such in the delivered list.
+2. **Item references by inscription ID** in the box record itself, instead
+   of number.
 
 Public user and integration documents: <https://dogenames.market/protocols/>
 and <https://dogenames.market/dogebox/>.
