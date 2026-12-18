@@ -158,9 +158,14 @@ Official Doge Boxes are the delivered boxes listed by the issuer at
 ID). Indexers and marketplaces SHOULD label that status "listed by issuer",
 not "verified", because it is not a fact of the chain.
 
-The first 62 delivered boxes are flagged `preLaunch` in that list. They are
-real, delivered boxes and count toward the collection's supply. The issuer
-SHOULD also mark delivered boxes held by team wallets, so buyers can see them. Chain data then verifies exactly what each listed box contains.
+Boxes whose order was created before the public opening are flagged
+`preLaunch` in that list. They are real, delivered boxes and count toward the
+collection's supply. Boxes minted to team or QA wallets carry a static flag
+saying so. It records where the box was first delivered, not who holds it
+now; the chain already shows the current holder.
+
+A copy of the crate made with the core mint (§3.1) has no box number and no
+items, and is not a Doge Box. Chain data then verifies exactly what each listed box contains.
 The selection of items was recorded by the issuer before payment and was not
 committed on chain, so chain data cannot verify the draw itself. This is a
 real limitation and the main reason collection membership should not be
@@ -185,17 +190,30 @@ Agreed for Doge Box, after launch (none on launch day):
 
 1. **Seal snapshots.** Official status becomes checkable on chain by
    periodic snapshots rather than one list, because the list grows with every
-   box. Each snapshot is an inscription holding the SHA-256 of the IDs of every
-   box delivered so far, in delivery order, one ID per line, each line ending
-   in LF. Each snapshot covers all boxes before it, so the newest one is the
-   one that counts, and the same list stays published at `/api/doge-box` so
-   anyone can hash it and compare. Snapshots come from the issuer's wallet
-   until parent/child inscribing is proven on a test crate, then as ord
-   children of the crate. The cadence is agreed between the teams, with a
-   final snapshot at sellout.
+   box. A snapshot is an inscription carrying:
+   - `count`: the number of delivered boxes it covers;
+   - `hash`: the SHA-256 of the list, one `<box number>:<box inscription ID>`
+     line per delivered box in box-number order, each line ending in LF.
+     Numbers can have gaps; the number in each line fixes which box is which;
+   - proof that the issuer made it: either a Dogecoin signed message from the
+     issuer address `DJ17E8EUwZAzHkBkKhhk32PLPCJWWvjfZf` over the count and
+     hash (the snapshot states the exact signed text, so anyone can verify it
+     with standard Dogecoin message verification), or being a true ord child
+     of the crate, once parent/child is proven on a test crate. An inscription
+     merely sent to the issuer's address proves nothing, because anyone can
+     send one there.
+
+   Each snapshot covers every box before it, so the newest valid one counts.
+   The same list stays published at `/api/doge-box`, so anyone can rebuild
+   the text and compare hashes. Cadence: monthly, plus a final snapshot at
+   sellout.
 2. **Item inscription IDs** published per delivered box in `/api/doge-box`.
    The hash stays the authority on contents (§5).
-3. **`preLaunch` flag** on the first 62 delivered boxes (§6).
+3. **`preLaunch` and team/QA flags** in `/api/doge-box` (§6).
+4. **A plain line in the issuer's docs** that core crate editions and
+   numbered boxes are two different counts (§3.1).
+
+None of these changes the live mint.
 
 Open, for future collections:
 
