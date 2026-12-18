@@ -8,11 +8,11 @@ import { createHash } from "node:crypto";
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const sha256 = (b) => createHash("sha256").update(b).digest();
 
-/** Version bytes per network: P2PKH and P2SH. testnet and regtest share theirs. */
+/** Version bytes per network: P2PKH and P2SH, as in Dogecoin Core's chainparams. */
 export const VERSIONS = {
   dogecoin: { p2pkh: 0x1e, p2sh: 0x16 },
   testnet: { p2pkh: 0x71, p2sh: 0xc4 },
-  regtest: { p2pkh: 0x71, p2sh: 0xc4 },
+  regtest: { p2pkh: 0x6f, p2sh: 0xc4 },
 };
 
 /** Base58check decode, or null if the text is not base58 or the checksum is wrong. */

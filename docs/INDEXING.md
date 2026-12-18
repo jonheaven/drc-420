@@ -71,7 +71,7 @@ After the profile, read in this order (reason names in brackets):
 - `price` is a string matching `^(0|[1-9][0-9]{0,9})(\.[0-9]{1,8})?$`. Its value in koinu is `whole × 100000000 + fraction` (the fraction right-padded to 8 digits), computed on the digits, never in floating point. It MUST be `0` or at least `MIN_PAID_PRICE` [`price`].
 - `name`, if present, is a string of 1…`MAX_NAME` code points [`name`].
 - `gate`, if present, is the string `"dogemap"`; any other value, type or `null` is invalid [`gate`]. Absent is `open`.
-- `royalty`, if present, is an object with `bps`, an integer `0 … MAX_BPS`, and `address`, a base58check string whose payload is 21 bytes with the network's P2PKH or P2SH version byte (mainnet `0x1e` / `0x16`, testnet and regtest `0x71` / `0xc4`) [`royalty`]. Unknown keys inside it are ignored.
+- `royalty`, if present, is an object with `bps`, an integer `0 … MAX_BPS`, and `address`, a base58check string whose payload is 21 bytes with the network's P2PKH or P2SH version byte (mainnet `0x1e` / `0x16`, testnet `0x71` / `0xc4`, regtest `0x6f` / `0xc4`, as in Dogecoin Core) [`royalty`]. Unknown keys inside it are ignored.
 
 ---
 
