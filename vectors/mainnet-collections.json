@@ -10,7 +10,7 @@
   "note": "Fetch inscription content from any Doginals source and verify it directly. Inscription numbers are source-assigned labels. Official box membership comes from the delivered list, never from record shape alone.",
   "records": [
     {
-      "expect": "p drc-420, op deploy, v 1, max 10000, price as decimal string, royalty bps 500",
+      "expect": "p drc-420, op deploy, v 1, max 10000, price \"0\" (decimal DOGE), royalty bps 500; valid as the one named genesis exception",
       "inscriptionId": "802fe0fdcdf361c4295396c0a57f393008ab7a4072ce1e8312817476665d1b2di0",
       "inscriptionNumber": 180330795,
       "role": "flagship deploy"

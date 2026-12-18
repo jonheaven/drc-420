@@ -1,68 +1,68 @@
-# DRC-420 collection records on Dogecoin mainnet
+# DRC-420 box profile (Doge Box)
 
-**Status: proposal for maintainer review.** This document does not change the
-editions rules, records, vectors, or `drc420-state/1` root in this repository.
-It records a second, already-inscribed use of `p: "drc-420"` so indexers can
-recognise and display those assets, and asks how (or whether) the two modes
-should share normative state.
+**Status: extension, non-consensus.** Contributed by the dogenames.market team.
+The core rules ([../spec.md](../spec.md), [INDEXING.md](INDEXING.md)) decide
+deploys and editions. This profile describes the `pool`, `item` and `box`
+records already inscribed on mainnet so indexers can recognise and display
+them. Nothing here enters the `drc420-state/2` records or root.
 
 Only public inscription content and a public delivered-box list are described
 here. No website or indexer implementation is included.
 
 ## 1. Why this exists
 
-Draft 0.1 defines editions of one source inscription (`deploy` / `mint`) and
-states that mainnet may not have DRC-420 yet. Dogecoin mainnet already carries
+The core defines editions of one source inscription (`deploy` and the
+`/content/` mint). Dogecoin mainnet also carries
 production `drc-420` collection records: a deploy, a fixed design pool, a 3D
 model and preview, and numbered boxes made of ten item inscriptions plus one
 box record. Public references are in
 [`../vectors/mainnet-collections.json`](../vectors/mainnet-collections.json).
 
-Two incompatible readings of one identifier help nobody. The proposal is one
-protocol with two clearly separated modes:
+Two incompatible readings of one identifier help nobody. DRC-420 is one
+protocol:
 
-- **Editions mode:** Draft 0.1 as written.
-- **Collection mode:** the `pool`, `item`, and collection `box` records below,
+- **Core:** deploys and BRC-420 editions, as in [../spec.md](../spec.md).
+- **Box profile:** the `pool`, `item`, and collection `box` records below,
   exactly as inscribed. Inscribed bytes cannot be retrofitted to a later
-  carrier or payload rule.
+  carrier or payload rule. The Doge Box flagship deploy is the core's one
+  named genesis exception ([spec §3.1](../spec.md#31-genesis-exception)).
 
 ## 2. Shared ground
 
-Both modes use exact `"p":"drc-420"`, a deploy naming a source inscription,
-`max`, `name`, and a price in koinu; one deploy per source; fixed terms;
+Core and profile share exact `"p":"drc-420"`, a deploy naming a source
+inscription, `max`, `name`, and a decimal-DOGE `price`; one deploy per source; fixed terms;
 ownership by holding an inscription's coin; and no royalty enforced by
 Dogecoin consensus.
 
 The differences that an indexer must not paper over are:
 
-| Point | Editions (Draft 0.1) | Inscribed collection |
+| Point | Core | Box profile |
 | --- | --- | --- |
-| Operations | `deploy`, `mint` | `deploy`, `pool`, `item`, `box` |
-| Deploy `price` | integer koinu | decimal string of koinu (`"0"` for the flagship) |
-| Extra deploy fields | unknown keys ignored | `v: 1`; optional `royalty: {address, bps}` |
-| Deploy authorisation | reveal spends the source | flagship did not spend its source |
-| Carrier | bound single-transaction reveal, at most 1024 bytes | standard Doginals commit/reveal; pool and box records can exceed 1024 bytes |
-| Royalty | mint price to deploy output 0 | declared resale royalty, honoured only by marketplaces that implement it |
-| Official membership | pure function of chain | contents are chain-verifiable; official boxes also need the delivered list (§6) |
+| Operations | `deploy`, `/content/` mint | `pool`, `item`, `box` under a core deploy |
+| Deploy `price` | decimal DOGE string | the same (`"0"` for the flagship) |
+| Extra deploy fields | optional `v: 1`, optional `royalty: {address, bps}` | the same |
+| Deploy authorisation | reveal spends the source | the flagship is the one named exception |
+| Carrier | standard Doginals commit/reveal; bound recommended | standard Doginals commit/reveal; pool and box records can exceed 1024 bytes |
+| Royalty | license fee to deploy output 0; sale royalty declared | declared resale royalty, honoured only by marketplaces that implement it |
+| Official membership | pure function of chain | contents are chain-verifiable; official boxes come from the issuer's delivered list (§6) |
 
-## 3. Proposed common deploy
+## 3. The deploy
 
-For future work, parsers could accept `price` as either a non-negative integer
-or a canonical decimal string of koinu, define `v` and optional
-`royalty: {"address", "bps"}` (`bps` 0–10000), and let an explicit
-`royalty.address` govern a declared resale royalty while deploy output 0
-remains the editions recipient default.
+Box collections use the core deploy ([spec §3](../spec.md#3-deploy)):
+decimal-DOGE `price`, optional `v` and `royalty: {"address", "bps"}`
+(`bps` 0–10000). An explicit `royalty.address` governs the declared resale
+royalty; deploy output 0 remains the license recipient.
 
-Draft 0.1's spend-the-source authorisation is the stronger rule and should
-govern future deploys. The existing flagship deploy,
+Spend-the-source governs every deploy. The flagship deploy,
 `802fe0fdcdf361c4295396c0a57f393008ab7a4072ce1e8312817476665d1b2di0`,
-would need recognition by inscription ID as one named genesis exception, not
+is recognised by inscription ID as the one named genesis exception, not
 a general loophole. Its JSON body was inscribed as `text/plain`; collection
 item and box records are `application/json`.
 
-That paragraph is a proposal, not a claim that Draft 0.1 already says it.
-Until the maintainer adopts a consensus change, editions indexers should keep
-applying Draft 0.1 unchanged.
+The earlier deploy `3cb1aaf787cce410257b9dd3b9ba965cbf0bb54e627c465bb174e5737212bb75i0`
+(same terms, source `e72fba3e…60e2i0`) did not spend its source and is not
+valid. Early v1.2 boxes that name it in `deploy` (box #1 does) still belong to
+the flagship collection through `collection.id` and the delivered list.
 
 ## 4. Collection records
 
@@ -120,13 +120,15 @@ which coins are actually held or included in a sale.
 1. Fetch the inscribed pool and cache it; it never changes.
 2. For each box item, resolve inscription number `n`, fetch the content
    bytes, and require SHA-256 to equal `s`. Inscription numbers are
-   source-assigned, so check a second source before treating a mismatch as
-   fatal. The hash is the authority; the number is the locator.
+   assigned by each indexer and can differ, and identical items have
+   identical hashes, so `s` cannot tell two copies apart. Prefer the item
+   inscription ids the issuer publishes for each delivered box; use `n` only
+   to find them. The hash is the authority on contents.
 3. Parse each item against the pool.
 4. Where `preview` is present, fetch the model and image by inscription ID
-   and verify each `sha256` before rendering. Dogecoin has no Ordinals-style
-   recursion endpoints: these are hash-verified references resolved by
-   software, not content loaded on chain.
+   and verify each `sha256` before rendering. Doginals viewers that serve
+   `/content/<id>` (as ord does) can also compose these by recursion; as on
+   Bitcoin, recursion is a viewer feature, never something the chain loads.
 
 ## 6. Official status, stated plainly
 
@@ -135,9 +137,10 @@ box-shaped record pointing at the public deploy. No box field is
 issuer-signed, so an indexer must not label a box official from shape, deploy
 pointer, or provenance alone.
 
-Official Doge Boxes are the delivered boxes listed at
+Official Doge Boxes are the delivered boxes listed by the issuer at
 `GET https://dogenames.market/api/doge-box` (box number and box inscription
-ID only). Chain data then verifies exactly what each listed box contains.
+ID). Indexers and marketplaces SHOULD label that status "listed by issuer",
+not "verified", because it is not a fact of the chain. Chain data then verifies exactly what each listed box contains.
 The selection of items was recorded by the issuer before payment and was not
 committed on chain, so chain data cannot verify the draw itself. This is a
 real limitation and the main reason collection membership should not be
@@ -151,17 +154,23 @@ should pay the declared address `floor(price * bps / 10000)` koinu as its own
 output. Wallet-to-wallet transfers pay none, and Dogecoin consensus enforces
 none.
 
-## 8. Questions for the maintainer
+## 8. Next for box collections
 
-1. Should collection records remain a documented non-consensus mode, get a
-   second state root, or enter a future root only after issuer authentication
-   is defined for new collections?
-2. Should future collection deploys require the bound carrier where payload
-   size allows it, while pool/box records keep standard Doginals
-   commit/reveal?
-3. Is the named flagship genesis exception acceptable, with spend-proof
-   required for every future deploy?
-4. Should credit be shared if the modes are unified?
+Settled: box records stay a non-consensus profile with no state root until
+issuer authentication is defined; bound reveals are recommended, never
+required; the flagship is the one named genesis exception; credit is shared
+(both teams are spec authors).
+
+Open, for future collections and not the live Doge Box mint:
+
+1. **Seal list.** One inscription listing the delivered box ids (with their
+   item ids), inscribed as an ord child of the collection's source, would make
+   official status a chain fact that survives any server.
+2. **Item references by inscription id** instead of number.
+3. **A draw committed to the chain**, for example seeded by the hash of the
+   block that confirms the paid order, so anyone can check the contents were
+   not picked.
+4. **Test boxes** marked as such in the delivered list.
 
 Public user and integration documents: <https://dogenames.market/protocols/>
 and <https://dogenames.market/dogebox/>.
