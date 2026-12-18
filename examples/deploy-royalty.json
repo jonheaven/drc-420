@@ -1,0 +1,10 @@
+{
+  "p": "drc-420",
+  "op": "deploy",
+  "id": "1111111111111111111111111111111111111111111111111111111111111111i0",
+  "max": "10000",
+  "price": "4.20",
+  "name": "Doge Orbit",
+  "royalty": { "address": "DN7BzfhDjHpy9b99ovQCD1ohE6uyTmPPCo", "bps": 500 },
+  "v": 1
+}

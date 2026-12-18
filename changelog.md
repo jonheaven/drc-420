@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0 — 2026-12-18
+
+One DRC-420 with the dogenames.market team, whose Doge Box records were already on mainnet. BRC-420's own shapes come back; the spend rule stays and closes a hijack; the box records join as an extension. State format `drc420-state/2`.
+
+| Item | Decision | Why |
+| --- | --- | --- |
+| Mint payload | Exactly `/content/<source id>`, content type equal to the source's (BRC-420's mint) | Nothing on Dogecoin forces a different mint; Doginals viewers serve `/content/` recursion. The 0.1 JSON mint and the `drc420://` pointer were never inscribed |
+| Price | Decimal DOGE string, `"0"` or `"0.001"`…`"9999999999.99999999"` | BRC-420 and DRC-20 write amounts as decimal coin strings; the live `"0"` reads the same in any unit; 0.001 DOGE is the relay floor |
+| Max | Integer or digit string | BRC-420 writes it as a string |
+| Payment | Commit or reveal outputs to the recipient; each transaction's payment used once, in chain order (`P` records) | Keeps BRC-420's commit payment and batches, allows one-transaction mints, and settles which mint a shared output pays for |
+| Deploy authorization | Spend the source, from block 0; one named exception (`802fe0fd…1b2di0`, the Doge Box flagship), closed list | Address match plus a royalty address would let anyone become royalty receiver on art they don't own. A height would leave that open until reached |
+| Sale royalty | Optional `royalty: {address, bps}` in the deploy, stored in the `D` record, never enforced | Creators asked for it; Dogecoin can't enforce it, so it is a declaration marketplaces may honour |
+| `v` | Optional; if present it must be `1` | The live records carry it; anything else is a future version |
+| Carrier | Classic and committed reveals both count; committed recommended for deploys | Every existing Doginals wallet and every live record uses the classic reveal |
+| State | `drc420-state/2`: `D` gains the royalty, new `P` section; `drc420-checkpoint/2` | Royalty terms and used payments are things indexers must agree on |
+| Box profile | `docs/COLLECTIONS.md` (contributed in PR #1): pool, item and box records, non-consensus | Live records stay readable exactly as inscribed |
+| Authors | Both teams | One standard, credited to everyone who built it |
+
 ## 0.1.0 — 2026-12-09
 
 First public draft of DRC-420 (`drc420-state/1`).

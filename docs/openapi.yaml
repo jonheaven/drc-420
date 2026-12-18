@@ -218,7 +218,7 @@ paths:
                 type: object
                 required: [version, height, prev_root, root, entries, delta_text]
                 properties:
-                  version: { type: string, example: drc420-state/1 }
+                  version: { type: string, example: drc420-state/2 }
                   height: { type: integer }
                   prev_root: { $ref: "#/components/schemas/Hash" }
                   root: { $ref: "#/components/schemas/Hash" }
@@ -246,8 +246,8 @@ paths:
                 type: object
                 required: [version, state_version, height, root, hash, checkpoint]
                 properties:
-                  version: { type: string, example: drc420-checkpoint/1 }
-                  state_version: { type: string, example: drc420-state/1 }
+                  version: { type: string, example: drc420-checkpoint/2 }
+                  state_version: { type: string, example: drc420-state/2 }
                   height: { type: integer }
                   root: { $ref: "#/components/schemas/Hash" }
                   hash:
@@ -292,7 +292,7 @@ components:
         drc420_live: { type: boolean }
         network: { type: string, enum: [dogecoin, testnet, regtest] }
         height: { type: integer }
-        state_version: { type: string, example: drc420-state/1 }
+        state_version: { type: string, example: drc420-state/2 }
         state_root: { $ref: "#/components/schemas/Hash" }
         state_root_height: { type: integer }
         gate_available:
@@ -300,7 +300,7 @@ components:
           description: False when the host does not apply ÐMaps and so cannot verify gated mints
     Collection:
       type: object
-      required: [source_id, deploy_id, name, max, minted, remaining, price, gate, recipient, recipient_address, deploy_height]
+      required: [source_id, deploy_id, name, max, minted, remaining, price, price_doge, gate, recipient, recipient_address, royalty, source_content_type, genesis_exception, deploy_height]
       properties:
         source_id: { $ref: "#/components/schemas/InscriptionId" }
         deploy_id: { $ref: "#/components/schemas/InscriptionId" }
@@ -308,7 +308,8 @@ components:
         max: { type: integer, minimum: 1, maximum: 4294967295 }
         minted: { type: integer, minimum: 0 }
         remaining: { type: integer, minimum: 0 }
-        price: { type: integer, minimum: 0, maximum: 9007199254740991, description: koinu }
+        price: { type: string, pattern: "^(0|[1-9][0-9]*)$", description: Koinu as a decimal string (can exceed 2^53) }
+        price_doge: { type: string, description: The deploy's price exactly as written, decimal DOGE }
         gate: { type: string, enum: [open, dogemap] }
         recipient:
           type: string
@@ -317,6 +318,20 @@ components:
           type: string
           nullable: true
           description: Non-consensus
+        royalty:
+          type: object
+          nullable: true
+          description: Sale royalty declaration from the deploy. Never enforced by the chain.
+          properties:
+            address: { type: string }
+            bps: { type: integer, minimum: 0, maximum: 10000 }
+        source_content_type:
+          type: string
+          nullable: true
+          description: The content type a mint must carry (non-consensus convenience)
+        genesis_exception:
+          type: boolean
+          description: True only for the one deploy accepted without spending its source
         deploy_height: { type: integer }
     Mint:
       type: object
@@ -328,12 +343,13 @@ components:
         edition: { type: integer, minimum: 1 }
         max: { type: integer }
         height: { type: integer }
+        bound: { type: boolean, description: The reveal used the committed lock. Information only }
         owner: { type: string, nullable: true, description: Non-consensus }
     StateRoot:
       type: object
       required: [version, height, root, last_change_height]
       properties:
-        version: { type: string, example: drc420-state/1 }
+        version: { type: string, example: drc420-state/2 }
         height: { type: integer }
         root: { $ref: "#/components/schemas/Hash" }
         last_change_height:

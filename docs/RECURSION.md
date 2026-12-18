@@ -44,13 +44,13 @@ These are **not** protocol rules. Two gateways with different limits show differ
 
 ## 5. Rendering a mint
 
-A mint body is a small JSON object. A DRC-420-aware viewer renders a mint like this:
+A mint body is BRC-420's `/content/<source id>` with the source's content type. A viewer that follows `/content/` recursion already shows the source. A DRC-420-aware viewer renders a mint like this:
 
 1. Look it up: `GET /api/drc420/mint/{mint_id}` returns the source, the edition, and the deploy.
 2. Draw the source with the rules above.
 3. Show `edition / max`, the collection `name` if the deploy has one, the price and the recipient.
 
-A viewer that does not know DRC-420 sees the mint body as text. That is the cost of an exact mint payload ([BRC-420.md](BRC-420.md)).
+A viewer that neither knows DRC-420 nor resolves `/content/` sees a short path, or a broken file when the content type is binary (a `model/gltf-binary` mint is not a GLB). The same is true of BRC-420 mints on Bitcoin ([BRC-420.md](BRC-420.md)).
 
 ## 6. Composite assets and royalties
 

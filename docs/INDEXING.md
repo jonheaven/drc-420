@@ -1,8 +1,8 @@
 # Deterministic indexing (DRC-420)
 
-**Status:** Normative for any indexer that claims compatibility with this repository. **Version 0.1.0** (`drc420-state/1`). See [../changelog.md](../changelog.md).
+**Status:** Normative for any indexer that claims compatibility with this repository. **Version 0.2.0** (`drc420-state/2`). See [../changelog.md](../changelog.md).
 
-Two independent indexers, given the same Dogecoin chain (and, for gated deploys, the same ÐMaps titles), **MUST** produce **identical** protocol state at every height and **MUST** agree on the state root in §6 after every block. The rules apply from block 0: there are no protocol versions and no activation heights.
+Two independent indexers, given the same Dogecoin chain (and, for gated deploys, the same ÐMaps titles), **MUST** produce **identical** protocol state at every height and **MUST** agree on the state root in §6 after every block. The rules apply from block 0: there are no protocol versions and no activation heights. The one named exception (§4) is a fixed id, not a switch.
 
 Design rules, shared with [ÐMaps and ÐLand](https://github.com/jonheaven/dogemaps): no trusted party, no off-chain input, no tunable parameter, no floating point, every rule a pure function of confirmed chain data, every number an integer. The conflict rule is **first wins**, in one total order.
 
@@ -12,13 +12,17 @@ Design rules, shared with [ÐMaps and ÐLand](https://github.com/jonheaven/dogem
 
 | Constant | Value |
 | --- | --- |
-| `MAX_PAYLOAD` | `1024` bytes (a committed single-transaction reveal carries about 1,270 payload bytes) |
+| `MAX_PAYLOAD` | `1024` bytes (deploy body) |
 | `MAX_DEPTH` | `32` |
 | `MAX_SUPPLY` | `4294967295` (`2^32 − 1`) |
-| `MAX_PRICE` | `9007199254740991` (`2^53 − 1`) koinu |
+| `MAX_PRICE` | `999999999999999999` koinu (`"9999999999.99999999"` DOGE) |
+| `MIN_PAID_PRICE` | `100000` koinu (`"0.001"` DOGE) |
 | `MAX_NAME` | `128` code points |
+| `MAX_BPS` | `10000` |
+| `MINT_PREFIX` | `/content/` |
+| `GENESIS_EXCEPTIONS` | `802fe0fdcdf361c4295396c0a57f393008ab7a4072ce1e8312817476665d1b2di0` (closed list) |
 
-They are the same on every network. The network name (`dogecoin`, `testnet`, `regtest`) only seeds the genesis root (§6.4).
+They are the same on every network. The network name (`dogecoin`, `testnet`, `regtest`) seeds the genesis root (§6.4) and decides which royalty addresses are valid (§2.3).
 
 An indexer MAY start late or skip the protocol to save work; such an index is partial and its roots match the canonical roots only if nothing it skipped was a DRC-420 op. A gated deploy reads ÐMaps titles, so an indexer that applies gated deploys MUST also apply ÐMaps.
 
@@ -30,13 +34,16 @@ An indexer MAY start late or skip the protocol to save work; such an index is pa
 
 Only Doginals inscription payloads count. OP_RETURN-only JSON MUST be ignored.
 
-A `deploy` or `mint` MUST be the first inscription (`i0`) of a single-transaction reveal, and MUST be **bound**: `vin[0].scriptSig` carries an `ord` envelope under the committed lock ([committed-envelope.md](committed-envelope.md) §3), and the Doginals body that envelope binds is byte-identical to the inscription body. A `dog`-marker envelope, an unbound (classic) reveal, or a body that spans several transactions is not a DRC-420 op.
+A `deploy` or `mint` MUST be the first inscription (`i0`) of its reveal transaction [`not_i0`]. Classic and bound (committed) reveals are both carriers. An indexer SHOULD report whether a reveal is bound ([committed-envelope.md](committed-envelope.md) §3); it MUST NOT change any result.
 
-Dogecoin carries the Doginals envelope in `vin[0]`'s scriptSig, so a transaction holds at most one inscription. An indexer that reads more than one inscription per transaction MUST still require `i0` here.
+Dogecoin carries the Doginals envelope in `vin[0]`'s scriptSig, so a transaction holds at most one inscription. A deploy may span several transactions like any Doginals inscription; its **reveal transaction** is the one that completes it. A mint body always fits one.
 
-The content type MUST start with `application/json` or `text/plain` [`media_type`].
+### 2.2 Telling a mint from a deploy
 
-### 2.2 JSON profile (MUST)
+1. If the body is at most 84 bytes of printable ASCII and starts with `/content/`, it is a **mint candidate**. It parses only if the rest is a canonical inscription id and nothing else [`mint_body`]. Its content type is not read here.
+2. Otherwise it is a **deploy candidate**. The content type MUST start with `application/json` or `text/plain` [`media_type`], and the body MUST pass the JSON profile below.
+
+### 2.3 JSON profile (MUST)
 
 Identical to ÐMaps and ÐLand ([dogemaps INDEXING §2.2](https://github.com/jonheaven/dogemaps/blob/main/docs/INDEXING.md)). A body that breaks any rule is **not** a DRC-420 op (it is ignored, not an error):
 
@@ -47,25 +54,30 @@ Identical to ÐMaps and ÐLand ([dogemaps INDEXING §2.2](https://github.com/jon
 5. Every number is an integer literal: no fraction, no exponent, no `-0`, and `|n| ≤ 2^53 − 1` [`number`].
 6. No string or key contains a lone surrogate escape [`surrogate`].
 7. No object repeats a key, compared after unescaping [`duplicate_key`].
-8. Types are strict. A field the spec gives a type MUST have that type; `null` is never a valid value for a named field. Keys the spec does not name are ignored (this includes `v`; there are no versions).
+8. Types are strict. A field the spec gives a type MUST have that type; `null` is never a valid value for a named field. Keys the spec does not name are ignored.
 
-Inscription ids in bodies are canonical: `^[0-9a-f]{64}i(0|[1-9][0-9]{0,9})$` with the index ≤ `2^32 − 1`. Uppercase hex or a leading zero is a different, invalid string.
+Inscription ids are canonical: `^[0-9a-f]{64}i(0|[1-9][0-9]{0,9})$` with the index ≤ `2^32 − 1`. Uppercase hex or a leading zero is a different, invalid string.
 
 Reference: [../reference/json-profile.mjs](../reference/json-profile.mjs) (vendored unchanged from dogemaps) and [../reference/drc420-codec.mjs](../reference/drc420-codec.mjs).
 
-### 2.3 Fields
+### 2.4 Deploy fields
 
-After the profile, an op is read as follows (reason names in brackets):
+After the profile, read in this order (reason names in brackets):
 
-- `p` equals `"drc-420"` exactly [`p`]. `op` is `"deploy"` or `"mint"` [`op`]. `id` is a canonical inscription id [`id`].
-- `deploy` also needs `max`, an integer `1 … MAX_SUPPLY` [`max`], and `price`, an integer `0 … MAX_PRICE` [`price`]. `name`, if present, is a string of 1…`MAX_NAME` code points [`name`]. `gate`, if present, is the string `"dogemap"`; any other value, type or `null` is invalid [`gate`]. An absent `gate` is `open`.
-- `mint` reads nothing besides `id`.
+- `p` equals `"drc-420"` exactly [`p`]. `op` equals `"deploy"` [`op`]; a JSON `"mint"` op is not an op.
+- `v`, if present, is the integer `1` [`v`].
+- `id` is a canonical inscription id [`id`].
+- `max` is an integer `1 … MAX_SUPPLY`, or a string matching `^[1-9][0-9]{0,9}$` whose value is in that range [`max`].
+- `price` is a string matching `^(0|[1-9][0-9]{0,9})(\.[0-9]{1,8})?$`. Its value in koinu is `whole × 100000000 + fraction` (the fraction right-padded to 8 digits), computed on the digits, never in floating point. It MUST be `0` or at least `MIN_PAID_PRICE` [`price`].
+- `name`, if present, is a string of 1…`MAX_NAME` code points [`name`].
+- `gate`, if present, is the string `"dogemap"`; any other value, type or `null` is invalid [`gate`]. Absent is `open`.
+- `royalty`, if present, is an object with `bps`, an integer `0 … MAX_BPS`, and `address`, a base58check string whose payload is 21 bytes with the network's P2PKH or P2SH version byte (mainnet `0x1e` / `0x16`, testnet and regtest `0x71` / `0xc4`) [`royalty`]. Unknown keys inside it are ignored.
 
 ---
 
 ## 3. Canonical inscription order
 
-Blocks are applied in height order, 0…tip, on the current best chain. Within a block, inscriptions are applied in transaction order (index in the block, ascending), and within a transaction in the Doginals inscription order. That total order decides every "first": the first deploy of a source, the edition number of a mint, the winner of the last edition.
+Blocks are applied in height order, 0…tip, on the current best chain. Within a block, inscriptions are applied in transaction order (index in the block, ascending), and within a transaction in the Doginals inscription order. That total order decides every "first": the first deploy of a source, the edition number of a mint, the winner of the last edition, and which mint uses a shared payment.
 
 ---
 
@@ -73,15 +85,12 @@ Blocks are applied in height order, 0…tip, on the current best chain. Within a
 
 Valid only if all hold, checked in this order (reason names in brackets):
 
-1. The body parses as a `deploy` (§2).
-2. It is bound and `i0` [`unbound`, `not_i0`].
-3. **Possession.** The `id` source is among the inscriptions carried by this transaction's inputs, taken **at the start of the transaction** (after all earlier transactions in the block; before any input of this transaction is processed) [`no_source_spend`]. The result must not depend on the order an indexer walks inputs, outputs or inscriptions in one transaction.
-4. The source has no deploy record [`already_deployed`]. (A deploy rejected for any other reason leaves no record.)
-5. Let `recipient` be the lowercase hex of the `scriptPubKey` of output 0 of this transaction. If `price > 0`, `recipient` MUST be non-empty and MUST NOT begin with `6a` (`OP_RETURN`) [`bad_recipient`].
+1. The body parses as a `deploy` (§2) and is `i0` [`not_i0`].
+2. **Possession.** The `id` source is among the inscriptions carried by the reveal transaction's inputs, taken **at the start of the transaction** (after all earlier transactions in the block; before any input of this transaction is processed) [`no_source_spend`]. The result must not depend on the order an indexer walks inputs, outputs or inscriptions in one transaction. **Exception:** a deploy whose own inscription id is in `GENESIS_EXCEPTIONS` passes this step without the spend. The list is closed.
+3. The source has no deploy record [`already_deployed`]. (A deploy rejected for any other reason leaves no record.)
+4. Let `recipient` be the lowercase hex of the `scriptPubKey` of output 0 of the reveal transaction. If the price is not `0`, `recipient` MUST be non-empty and MUST NOT begin with `6a` (`OP_RETURN`) [`bad_recipient`].
 
 If valid, write the deploy record (§6.2). It is never changed or removed (except by a reorg).
-
-The deploy inscription's own id is stored in the record. It plays no other role.
 
 ---
 
@@ -89,18 +98,16 @@ The deploy inscription's own id is stored in the record. It plays no other role.
 
 Valid only if all hold, checked in this order:
 
-1. The body parses as a `mint` (§2).
-2. It is bound and `i0` [`unbound`, `not_i0`].
-3. A deploy record exists for the `id` source, applied earlier in canonical order [`no_deploy`].
+1. The body parses as a `mint` (§2.2) and is `i0` [`not_i0`].
+2. A deploy record exists for the `id` source, applied earlier in canonical order [`no_deploy`].
+3. The mint's content type is byte-equal to the content type of the source inscription. Two absent content types are equal [`content_type`].
 4. The number of mint records for the source is less than `max` [`sold_out`].
-5. If the deploy's gate is `dogemap`: at the start of the transaction, at least one inscription carried by the inputs is a canonical ÐMaps title [`no_title_spend`].
-6. If `price > 0`: the sum of the values (koinu) of **every output of this transaction** whose `scriptPubKey` bytes equal the recipient is at least `price` [`underpaid`].
+5. If the deploy's gate is `dogemap`: at the start of the reveal transaction, at least one inscription carried by its inputs is a canonical ÐMaps title [`no_title_spend`].
+6. If the price is not `0`, let `R` be the recipient, `reveal` the mint's transaction and `commit` the transaction that created the output `reveal.vin[0]` spends. For a transaction `T`, `left(T) = Σ T's outputs whose scriptPubKey bytes equal R − taken(T, R)`, where `taken` is the `P` record (§6.2), 0 if none. The mint is paid if `left(reveal) + left(commit) ≥ price` [`underpaid`]. If it is valid, it takes `min(left(reveal), price)` from `reveal` and the rest from `commit`, adding to their `P` records. A rejected mint takes nothing.
 
-**Arithmetic.** Output values are 64-bit integers and a sum can exceed `2^53`. Implementations MUST use integers of at least 64 bits (BigInt, `u64`, `i128`) and MUST NOT use floating point. `price` fits `2^53 − 1`.
+**Arithmetic.** Output values are 64-bit integers and a sum can exceed `2^63`. Implementations MUST use integers wide enough for the sum (`u128`, `i128`, BigInt) and MUST NOT use floating point.
 
 If valid, the mint is edition `n + 1` where `n` is the current number of mint records for the source; write the mint record (§6.2).
-
-Only this transaction's own outputs count. The commit transaction, other transactions and earlier or later payments never do. One transaction holds one inscription, so a payment cannot be spent twice.
 
 ---
 
@@ -114,16 +121,20 @@ Two indexers need a cheap way to prove they hold the same state, and a reorg nee
 
 | Section | Key | Line |
 | --- | --- | --- |
-| Deploy | `D <source_id>` | `D <source_id> <deploy_id> <max> <price> <gate> <recipient>` |
+| Deploy | `D <source_id>` | `D <source_id> <deploy_id> <max> <price> <gate> <recipient> <royalty>` |
 | Mint | `M <source_id> <edition>` | `M <source_id> <edition> <mint_id>` |
+| Payment used | `P <txid> <script>` | `P <txid> <script> <taken>` |
 
+- `price` and `taken` are koinu.
 - `gate` is `open` or `dogemap`.
-- `recipient` is lowercase hex, or `-` if the script is empty (only possible when `price` is `0`).
-- Numbers are decimal with no leading zeros. `price` is koinu.
+- `recipient` is lowercase hex, or `-` if the script is empty (only possible when the price is `0`).
+- `royalty` is `<bps>:<address>`, the address exactly as written in the deploy, or `-` if the deploy has none.
+- A `P` record exists once a valid mint has taken a non-zero amount from transaction `txid`'s outputs to `script`.
+- Numbers are decimal with no leading zeros.
 - The minted count is the number of `M` records for the source. It is not a record.
-- Names, holders, who owns a mint, and anything an explorer shows are **not** records.
+- Names, holders, who owns a mint, whether a reveal was bound, and anything an explorer shows are **not** records.
 
-**Order:** sections `D, M`; within `D` by source id, bytewise; within `M` by source id bytewise, then edition numerically.
+**Order:** sections `D, M, P`; within `D` by source id, bytewise; within `M` by source id bytewise, then edition numerically; within `P` by txid, then script, bytewise.
 
 ### 6.3 Delta
 
@@ -132,7 +143,7 @@ The delta of block `h` compares the records before and after the block, in recor
 ### 6.4 Root
 
 ```text
-genesis_root = SHA-256("drc420-state/1" LF
+genesis_root = SHA-256("drc420-state/2" LF
                        "network=" <dogecoin|testnet|regtest> LF)
 
 root(h) = root(h-1)                                    if delta(h) is empty
@@ -141,12 +152,12 @@ root(h) = SHA-256(root(h-1) LF delta_text(h))          otherwise
 
 Hashes are 64 lowercase hex characters; `root(h-1)` enters the hash as that hex text. Before block 0 the root is `genesis_root`.
 
-### 6.5 Snapshot (`drc420-checkpoint/1`)
+### 6.5 Snapshot (`drc420-checkpoint/2`)
 
 On demand an indexer MAY print the full state at height `h`:
 
 ```text
-drc420-checkpoint/1
+drc420-checkpoint/2
 network=<dogecoin|testnet|regtest>
 height=<h>
 root=<root(h)>
@@ -167,10 +178,10 @@ On a reorg that disconnects heights `h…old_tip`:
 
 1. Undo state written at those heights, newest first.
 2. Replay the new branch from the common ancestor, using the same rules as a first index.
-3. Deploys, mints, deltas and roots that existed only on the orphaned branch MUST disappear.
+3. Deploys, mints, payment records, deltas and roots that existed only on the orphaned branch MUST disappear.
 4. The state root after the common ancestor MUST equal what it was before the orphaned blocks were applied.
 
-The delta of block `h` is exactly what must be undone. A source whose only deploy was orphaned is open again: a different deploy of it, or the same body re-mined, can take its place. Editions renumber: a mint that was edition 3 on the orphaned branch may be edition 2 or invalid on the new one.
+The delta of block `h` is exactly what must be undone. A source whose only deploy was orphaned is open again. Editions renumber: a mint that was edition 3 on the orphaned branch may be edition 2 or invalid on the new one.
 
 ---
 
@@ -188,4 +199,4 @@ To claim compatibility:
 
 ## 9. What is not in the consensus index
 
-Who currently holds a deploy or a mint, a collection's floor price, "verified" badges, scene layouts, recursion results and any rendering are non-consensus. They MUST NOT appear in records, deltas or snapshots.
+Who currently holds a deploy or a mint, a collection's floor price, "verified" or "official" badges, box-profile records ([COLLECTIONS.md](COLLECTIONS.md)), scene layouts, recursion results and any rendering are non-consensus. They MUST NOT appear in records, deltas or snapshots.

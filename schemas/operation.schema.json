@@ -1,33 +1,34 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/jonheaven/drc-420/schemas/operation.schema.json",
-  "title": "DRC-420 operation",
-  "description": "Shape of a DRC-420 body. The JSON profile (strict UTF-8, one object, integers only, no duplicate keys, depth <= 32, at most 1024 bytes) and the carrier rules are in docs/INDEXING.md; JSON Schema cannot express them. Unknown keys are ignored by indexers.",
+  "title": "DRC-420 deploy",
+  "description": "Shape of a DRC-420 deploy body. A mint is not JSON: its body is exactly `/content/<source id>` (spec.md §4). The JSON profile (strict UTF-8, one object, integers only, no duplicate keys, depth <= 32, at most 1024 bytes), the price range (0, or 0.001 to 9999999999.99999999 DOGE), the royalty address checksum and the carrier rules are in docs/INDEXING.md; JSON Schema cannot express them all. Unknown keys are ignored by indexers.",
   "$defs": {
     "inscriptionId": { "type": "string", "pattern": "^[0-9a-f]{64}i(0|[1-9][0-9]{0,9})$" }
   },
-  "oneOf": [
-    {
-      "type": "object",
-      "required": ["p", "op", "id", "max", "price"],
-      "properties": {
-        "p": { "const": "drc-420" },
-        "op": { "const": "deploy" },
-        "id": { "$ref": "#/$defs/inscriptionId" },
-        "max": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
-        "price": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
-        "name": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "gate": { "const": "dogemap" }
-      }
+  "type": "object",
+  "required": ["p", "op", "id", "max", "price"],
+  "properties": {
+    "p": { "const": "drc-420" },
+    "op": { "const": "deploy" },
+    "id": { "$ref": "#/$defs/inscriptionId" },
+    "max": {
+      "oneOf": [
+        { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+        { "type": "string", "pattern": "^[1-9][0-9]{0,9}$" }
+      ]
     },
-    {
+    "price": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,8})?$", "description": "Decimal DOGE, at most 8 decimals. 0 is a free mint; a paid price is at least 0.001." },
+    "name": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "gate": { "const": "dogemap" },
+    "v": { "const": 1 },
+    "royalty": {
       "type": "object",
-      "required": ["p", "op", "id"],
+      "required": ["address", "bps"],
       "properties": {
-        "p": { "const": "drc-420" },
-        "op": { "const": "mint" },
-        "id": { "$ref": "#/$defs/inscriptionId" }
+        "address": { "type": "string", "description": "Dogecoin P2PKH or P2SH address for the network, base58check." },
+        "bps": { "type": "integer", "minimum": 0, "maximum": 10000 }
       }
     }
-  ]
+  }
 }

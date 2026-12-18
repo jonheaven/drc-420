@@ -1,6 +1,6 @@
 {
   "name": "drc-420-spec",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "DRC-420: editions of recursive Doginals with creator royalties on Dogecoin. Canonical public spec, reference code and vectors.",
